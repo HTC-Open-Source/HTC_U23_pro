@@ -1,0 +1,13 @@
+#
+# NU1619 WLS CHARGER MONITOR driver configuration
+#
+
+config NU1619_WLS_CHARGER
+	tristate "NU1619_WLS_CHARGER charger"
+	depends on I2C
+	help
+	  Say Y here to enable NU1619 WLS CHARGER MONITOR driver  
+
+	  To compile the driver as a module, choose M here: the module will be
+	  called rx1619.
+

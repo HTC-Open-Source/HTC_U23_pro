@@ -1,0 +1,390 @@
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+
+#include "diwali-pmic-overlay.dtsi"
+#include "diwali-thermal-overlay.dtsi"
+
+&pmr735a_debug {
+	status = "disabled";
+};
+
+&pmr735a_spmi {
+	status = "disabled";
+};
+
+&pmr735a_temp_alarm {
+	status = "disabled";
+};
+
+&soc {
+	qcom,userspace-cdev {
+		display-fps {
+			qcom,max-level = <4>;
+		};
+	};
+
+	gpio_keys {
+		compatible = "gpio-keys";
+		label = "gpio-keys";
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&key_vol_up_default>;
+
+		vol_up {
+			label = "volume_up";
+			gpios = <&pm7325_gpios 6 GPIO_ACTIVE_LOW>;
+			linux,input-type = <1>;
+			linux,code = <KEY_VOLUMEUP>;
+			gpio-key,wakeup;
+			debounce-interval = <15>;
+			linux,can-disable;
+		};
+	};	
+
+	// add for fingerprint by drongxiao
+	fingerprint_gpio {
+		compatible = "qcom,fingerprint-gpio";
+		interrupt-parent = <&tlmm>;
+		fp-gpio-reset = <&tlmm 6 0x00>;
+		fp-gpio-int = <&tlmm 165 0x00>;
+		fp-gpio-power = <&tlmm 107 0x00>;
+		status = "okay";
+		pinctrl-names = "default";
+		pinctrl-0 = <&fp_active>;
+	};
+	#if 1//hxf add for HWID 20230131
+	led_light {
+			compatible = "qcom,leds-gpio-ledlight";
+			status = "okay";
+			label = "ledlight";
+			qcom,led1_light = <&tlmm 43 0x00>;
+			qcom,led2_light = <&tlmm 44 0x00>;
+			pinctrl-names = "default";
+			linux,default-trigger = "ledlight-trigger";	
+		 };
+	#endif
+};
+
+&tlmm {
+	fp_active: fp_active{
+		mux {
+			 pins = "gpio107";
+			 function = "gpio";
+		};
+
+		config {
+			pins = "gpio107";
+			drive-strength = <2>;
+			bias-pull-up;
+		};
+	};	
+};
+
+&sdhc_2 {
+	status = "ok";
+	vdd-supply = <&L9C>;
+	qcom,vdd-voltage-level = <2960000 2960000>;
+	qcom,vdd-current-level = <0 800000>;
+
+	vdd-io-supply = <&L6C>;
+	qcom,vdd-io-voltage-level = <1800000 2960000>;
+	qcom,vdd-io-current-level = <0 22000>;
+
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&sdc2_on>;
+	pinctrl-1 = <&sdc2_off>;
+
+	cd-gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
+};
+
+&ufsphy_mem {
+	compatible = "qcom,ufs-phy-qmp-v4-diwali";
+
+	vdda-phy-supply = <&L10C>;
+	vdda-pll-supply = <&L6B>;
+	vdda-phy-max-microamp = <88100>;
+	vdda-pll-max-microamp = <18300>;
+
+	status = "ok";
+};
+
+&ufshc_mem {
+	vdd-hba-supply = <&gcc_ufs_phy_gdsc>;
+
+	vcc-supply = <&L7B>;
+	vcc-max-microamp = <1100000>;
+
+	vccq-supply = <&L9B>;
+	vccq-max-microamp = <1200000>;
+
+	vccq2-supply = <&L19B>;
+	vccq2-max-microamp = <800000>;
+
+	qcom,vddp-ref-clk-supply = <&L9B>;
+	qcom,vddp-ref-clk-max-microamp = <100>;
+
+	/*
+	 * ufs-dev-types and nvmem entries are for ufs device
+	 * identification using nvmem interface. Use number of
+	 * ufs devices supported for ufs-dev-types, and nvmem handle
+	 * added by pmic for sdam register.
+	 */
+	ufs-dev-types = <2>;
+	nvmem-cells = <&ufs_dev>;
+	nvmem-cell-names = "ufs_dev";
+
+	status = "ok";
+};
+
+&qupv3_se0_i2c {
+		#address-cells = <1>;
+	        #size-cells = <0>;
+		status = "ok";
+                focaltech@38{
+			status = "ok";
+                        compatible = "focaltech,fts_ts";
+                        reg = <0x38>;
+                        interrupt-parent = <&tlmm>;
+                        interrupts = <51 0x2008>;
+                        focaltech,reset-gpio = <&tlmm 17 0x00>;
+                        focaltech,irq-gpio = <&tlmm 51 0x2008>;
+                        focaltech,max-touch-number = <10>;
+                        focaltech,display-coords =  <0 0 1080 2400>;
+                        focaltech,touch-type = "primary";
+                        vdd-supply = <&L3C>;
+                        pinctrl-names = "pmx_ts_active","pmx_ts_suspend","pmx_ts_release";
+                        pinctrl-0 = <&ts_active>;
+                        pinctrl-1 = <&ts_int_suspend &ts_reset_suspend>;
+                        pinctrl-2 = <&ts_release>;
+
+        };
+};
+
+
+&usb2_phy0 {
+	qcom,param-override-seq = <
+			/* override x0 */
+			0xa6 0x6c
+			/* override x1 */
+			0xcb 0x70
+			/* override x2 */
+			0x16 0x74
+			/* override x3 */
+			0x03 0x78>;
+};
+
+//add start guzihao for haptic bringup
+&qupv3_se2_i2c  {
+	status = "ok";
+	haptic_hv@5A {
+		compatible = "awinic,haptic_hv";
+		reg = < 0x5A >;
+		irq-gpio = < &tlmm 162 0 >;
+		reset-gpio = < &tlmm 163 0 >;
+		irq-gpio-dvt2 = < &tlmm 12 0 >;
+		reset-gpio-dvt2 = < &tlmm 13 0 >;		
+		pinctrl-names = "default";
+		pinctrl-0 = < &gpio162_input_pull_up >;
+		f0_pre = < 1700 >;
+		f0_cali_percent = /bits/ 8 < 7 >;
+		mode = /bits/ 8 < 5 >;
+
+/****************************** aw869x ******************************/
+		aw869x_cont_drv_lev = /bits/ 8 < 105 >;
+		aw869x_cont_drv_lvl_ov = /bits/ 8 < 125 >;
+		aw869x_cont_td = < 0x009A >;
+		aw869x_cont_zc_thr = < 0x0FF1 >;
+		aw869x_cont_num_brk = /bits/ 8 < 3 >;
+		aw869x_f0_coeff = < 260 >; /* Don't modify it 2.604167 */
+		aw869x_duration_time = /bits/ 8 < 20 30 60 >;
+		aw869x_f0_trace_parameter = /bits/ 8 < 0x05 0x03 0x02 0x0F >;
+		aw869x_bemf_config = /bits/ 8 < 0x10 0x08 0x03 0xF8 >;
+		aw869x_tset = /bits/ 8 < 0x12 >;
+		aw869x_r_spare = /bits/ 8 < 0x68 >;
+		aw869x_bstdbg = /bits/ 8 < 0x30 0xEB 0xD4 0 0 0 >;
+		aw869x_trig_config = /bits/ 8 < 0 1 1 1 2 0 1 1 1 2 0 1 1 1 2 >;
+		aw869x_bst_vol_default = < 8500 >;
+
+/***************************** aw869xx ******************************/
+		aw869xx_gain_bypass = /bits/ 8 < 1 >;
+		aw869xx_brk_bst_md = /bits/ 8 < 0 >;
+		aw869xx_cont_drv1_lvl = /bits/ 8 < 0x7F >;
+		aw869xx_cont_lra_vrms = < 1000 >; /* Motor rated voltage, mV */
+		aw869xx_cont_brk_time = /bits/ 8 < 0x08 >;
+		aw869xx_cont_tset = /bits/ 8 < 0x06 >;
+		aw869xx_cont_bemf_set = /bits/ 8 < 0x02 >;
+		aw869xx_cont_track_margin = /bits/ 8 < 0x0F >;
+		aw869xx_cont_brk_gain = /bits/ 8 < 0x08 >;
+		aw869xx_cont_bst_brk_gain = /bits/ 8 < 0x05 >;
+		aw869xx_cont_wait_num = /bits/ 8 < 0x06 >;
+		aw869xx_cont_drv1_time = /bits/ 8 < 0x04 >;
+		aw869xx_cont_drv2_time = /bits/ 8 < 0x14 >;
+		aw869xx_duration_time = /bits/ 8 < 20 30 60 >;
+		aw869xx_sine_array = /bits/ 8 < 0x05 0xB2 0xFF 0xEF >;
+		aw869xx_d2s_gain = /bits/ 8 < 0x04 >;
+		aw869xx_bstcfg = /bits/ 8 < 0x20 0x24 0x96 0x40 0x11 >;
+		aw869xx_trig_config = /bits/ 8 < 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0 >;
+		aw869xx_bst_vol_default = < 8500 >;
+		aw869xx_is_enabled_track_en;
+		/* aw869xx_is_enabled_auto_bst; */
+		/* aw869xx_is_enabled_i2s; */
+		/* aw869xx_is_enabled_one_wire; */
+
+/***************************** aw8671x ******************************/
+		aw8671x_gain_bypass = /bits/ 8 < 1 >;
+		aw8671x_brk_bst_md = /bits/ 8 < 0 >;
+		aw8671x_cont_drv1_lvl = /bits/ 8 < 0x7F >;
+		aw8671x_cont_lra_vrms = < 1000 >; /* Motor rated voltage, mV */
+		aw8671x_cont_brk_time = /bits/ 8 < 0x08 >;
+		aw8671x_cont_tset = /bits/ 8 < 0x06 >;
+		aw8671x_cont_bemf_set = /bits/ 8 < 0x02 >;
+		aw8671x_cont_track_margin = /bits/ 8 < 0x0F >;
+		aw8671x_cont_brk_gain = /bits/ 8 < 0x08 >;
+		aw8671x_cont_bst_brk_gain = /bits/ 8 < 0x05 >;
+		aw8671x_cont_wait_num = /bits/ 8 < 0x06 >;
+		aw8671x_cont_drv1_time = /bits/ 8 < 0x04 >;
+		aw8671x_cont_drv2_time = /bits/ 8 < 0x14 >;
+		aw8671x_duration_time = /bits/ 8 < 20 30 60 >;
+		aw8671x_d2s_gain = /bits/ 8 < 0x04 >;
+		aw8671x_trig_config = /bits/ 8 < 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0 >;
+		aw8671x_bst_vol_default = < 6336 >;
+		aw8671x_is_enabled_track_en;
+		/* aw8671x_is_enabled_auto_bst; */
+		/* aw8671x_is_enabled_i2s; */
+		/* aw8671x_is_enabled_one_wire; */
+
+/***************************** aw8692x ******************************/
+		aw8692x_gain_bypass = /bits/ 8 < 1 >;
+		aw8692x_cont_drv1_lvl = /bits/ 8 < 0x7F >;
+		aw8692x_cont_lra_vrms = < 1000 >; /* Motor rated voltage, mV */
+		aw8692x_cont_drv1_time = /bits/ 8 < 0x04 >;
+		aw8692x_cont_drv2_time = /bits/ 8 < 0x06 >;
+		aw8692x_cont_track_margin = /bits/ 8 < 0x0F >;
+		aw8692x_cont_brk_gain = /bits/ 8 < 0x08 >;
+		aw8692x_cont_bst_brk_gain = /bits/ 8 < 0x05 >;
+		aw8692x_cont_wait_num = /bits/ 8 < 0x06 >;
+		aw8692x_cont_brk_time = /bits/ 8 < 0x08 >;
+		aw8692x_brk_bst_md = /bits/ 8 < 0 >;
+		aw8692x_cont_tset = /bits/ 8 < 0x06 >;
+		aw8692x_cont_bemf_set = /bits/ 8 < 0x02 >;
+		aw8692x_duration_time = /bits/ 8 < 20 30 60 >;
+		aw8692x_d2s_gain = /bits/ 8 < 0x04 >;
+		aw8692x_trig_config = /bits/ 8 < 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0
+						 0 0 0 1 0 2 0 0 >;
+		aw8692x_bst_vol_default = < 8500 >;
+		aw8692x_is_enabled_track_en;
+		/* aw8692x_is_enabled_auto_bst; */
+		/* aw8692x_is_enabled_one_wire; */
+	};	
+};
+
+&tlmm {
+	gpio162_input_pull_up: gpio162_input_pull_up {
+		mux {
+			 pins = "gpio12";
+			 function = "gpio";
+		};
+
+		config {
+			pins = "gpio12";
+			drive-strength = <2>;
+			bias-pull-up;
+			input-enable;
+		};
+	};	
+};
+
+//add end guzihao for haptic bringup
+
+&qupv3_se9_i2c {
+	status = "ok";
+	qcom,clk-freq-out = <1000000>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	nq@28 {
+		compatible = "nxp,sn-nci";
+		reg = <0x28>;
+		nxp,sn-irq = <&tlmm 41 0x00>;
+		nxp,sn-ven-rstn = <&tlmm 38 0x00>;
+		nxp,sn-dwl-req = <&tlmm 40 0x00>;
+		qcom,sn-clkreq = <&tlmm 39 0x00>;
+		qcom,sn-vdd-1p8-supply = <&L18B>;
+		qcom,sn-vdd-1p8-voltage = <1800000 1800000>;
+		qcom,sn-vdd-1p8-current = <157000>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <41 0>;
+		interrupt-names = "nfc_irq";
+		pinctrl-names = "nfc_active", "nfc_suspend";
+		pinctrl-0 = <&nfc_int_active &nfc_enable_active>;
+		pinctrl-1 = <&nfc_int_suspend &nfc_enable_suspend>;
+	};
+};
+
+// begin: add by hyangde for sn220 ese module
+&qupv3_se8_spi {
+	status = "ok";
+	p61@0 {
+		status = "ok";
+		compatible = "nxp,p61";
+		reg = <0>;
+		spi-max-frequency = <20000000>;
+		nxp,nfcc = "2-0028";
+	};
+};
+// end: add by hyangde for sn220 ese module
+
+&thermal_zones {
+	quiet-therm {
+		polling-delay-passive = <100>;
+
+		trips {
+			apc_trip:apc-trip {
+				temperature = <65000>;
+				hysteresis = <0>;
+				type = "passive";
+			};
+
+			gpu_trip:gpu-trip {
+				temperature = <67000>;
+				hysteresis = <0>;
+				type = "passive";
+			};
+
+			cx_trip:cx-trip {
+				temperature = <75000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			apc_cdev {
+				trip = <&apc_trip>;
+				cooling-device = <&apc1_cluster 0 5>;
+			};
+
+			gpu_cdev1 {
+				trip = <&gpu_trip>;
+				/* Limit freq to 540000000 Hz*/
+				cooling-device = <&msm_gpu 0 3>;
+			};
+
+			gpu_cdev2 {
+				trip = <&cx_trip>;
+				/* Limit freq to 285000000 Hz*/
+				cooling-device = <&msm_gpu 5 5>;
+			};
+
+			cdsp_cdev {
+				trip = <&cx_trip>;
+				cooling-device = <&cdsp_sw 6 6>;
+			};
+		};
+	};
+};
+

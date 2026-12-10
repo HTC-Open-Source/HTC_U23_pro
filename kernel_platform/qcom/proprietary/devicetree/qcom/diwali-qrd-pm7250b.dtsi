@@ -1,0 +1,141 @@
+#include "diwali-pm7250b.dtsi"
+//modify guzihao for thermal 
+&battery_charger {
+	qcom,thermal-mitigation = <5750000 4000000 1600000 800000 300000>;
+	qcom,wls_thermal-mitigation = <2100000 2000000 1600000 1100000 600000>;
+};
+//add guzihao for nu1619
+&pm7250b_gpios {
+	VDD_BOOTS_EN {
+		VDD_BOOTS_EN_default: VDD_BOOTS_EN_default {
+			pins = "gpio5";
+			function = "normal";
+			input-disalbe;
+			output-low;
+			power-source = <0>;
+		};
+	};
+	
+	WLS_DET {
+		WLS_DET_default: WLS_DET_default {
+			pins = "gpio7";
+			function = "normal";
+			input-enable;
+			bias-no-pull;
+			power-source = <1>;
+		};
+	};
+};
+
+&usb0 {
+	usb-role-switch;
+	extcon = <&eud>;
+
+	dwc3@a600000 {
+		usb-role-switch;
+		dr_mode = "otg";
+	};
+
+	port {
+		usb_port0: endpoint {
+			remote-endpoint = <&usb_port0_connector>;
+		};
+	};
+};
+
+&ucsi {
+	connector {
+		port {
+			usb_port0_connector: endpoint {
+				remote-endpoint = <&usb_port0>;
+			};
+		};
+	};
+};
+
+&qupv3_se2_i2c {
+	status = "ok";
+
+	redriver: redriver@1c {
+		compatible = "onnn,redriver";
+		reg = <0x1c>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&usb3phy_portselect_gpio>;
+		gpios = <&tlmm 122 0>;
+		lane-channel-swap;
+
+		eq = /bits/ 8 <
+				/* Parameters for USB */
+				0x7 0x4 0x4 0x4
+				/* Parameters for DP */
+				0x7 0x5 0x5 0x7>;
+		flat-gain = /bits/ 8 <
+				/* Parameters for USB */
+				0x2 0x1 0x1 0x3
+				/* Parameters for DP */
+				0x0 0x3 0x3 0x0>;
+		output-comp = /bits/ 8 <
+				/* Parameters for USB */
+				0x3 0x3 0x3 0x3
+				/* Parameters for DP */
+				0x3 0x3 0x3 0x3>;
+		loss-match = /bits/ 8 <
+				/* Parameters for USB */
+				0x1 0x3 0x3 0x1
+				/* Parameters for DP */
+				0x3 0x3 0x3 0x3>;
+	};
+//add  start guzihao for nu1619
+	nu1619@61 {
+		compatible = "nuvolta,wl_charger_rx1619";
+		reg = <0x61>;
+		interrupt-parent = <&spmi_bus>;
+		rx,irq_gpio = <&tlmm 153 0x00>;
+		pinctrl-names = "default";
+		pinctrl-0 = < &gpio153_int_default &VDD_BOOTS_EN_default &WL_TXON_default &WLS_DET_default>;
+		VDD_BOOTS_EN-gpio = <&pm7250b_gpios 5  GPIO_ACTIVE_LOW>;
+		WL_TXON-gpio = <&tlmm 50  GPIO_ACTIVE_LOW>;
+		WLS_DET-gpio = <&pm7250b_gpios 7 GPIO_ACTIVE_LOW>;
+		
+	};
+};
+
+&tlmm {
+
+	WL_TXON_default: WL_TXON_default {
+		mux {
+			 pins = "gpio50";
+			 function = "gpio";
+		};
+
+		config {
+			pins = "gpio50";
+			drive-strength = <2>;
+			output-low;
+			input-disalbe;
+		};
+	};	
+
+	gpio153_int_default: gpio153_int_default {
+		mux {
+			 pins = "gpio153";
+			 function = "gpio";
+		};
+
+		config {
+			pins = "gpio153";
+			drive-strength = <2>;
+			bias-pull-up;
+			input-enable;
+		};
+	};
+};
+//add  end guzihao for nu1619
+&usb_qmp_dp_phy {
+	pinctrl-names = "unused";
+};
+
+&usb0 {
+	ssusb_redriver = <&redriver>;
+};
